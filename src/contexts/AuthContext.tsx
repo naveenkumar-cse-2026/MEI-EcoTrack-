@@ -19,6 +19,7 @@ interface AuthContextValue {
   role: UserRole | null;
   loading: boolean;
   sessionExpired: boolean;
+  profileError: string | null;
   isConfigured: boolean;
   refreshProfile: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -33,6 +34,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [sessionExpired, setSessionExpired] = useState<boolean>(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
 
   const loadProfileForSession = useCallback(async (activeSession: Session | null) => {
     if (!activeSession?.user) {
@@ -44,6 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     setUser(activeSession.user);
     setSession(activeSession);
+    setProfileError(null);
 
     try {
       const trustedProfile = await authService.ensureStudentProfile(activeSession.user);
@@ -52,11 +55,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(null);
         setSession(null);
         setProfile(null);
+        setProfileError('Your account is currently deactivated. Contact an administrator.');
         return;
       }
       setProfile(trustedProfile);
-    } catch {
+    } catch (err) {
+      await authService.signOut();
+      setUser(null);
+      setSession(null);
       setProfile(null);
+      setProfileError(
+        err instanceof Error ? err.message : 'Unable to load or provision user profile.',
+      );
     }
   }, []);
 
@@ -121,6 +131,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const clearSessionExpired = useCallback(() => {
     setSessionExpired(false);
+    setProfileError(null);
   }, []);
 
   const value = useMemo<AuthContextValue>(
@@ -131,12 +142,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       role: profile?.role ?? null,
       loading,
       sessionExpired,
+      profileError,
       isConfigured: isSupabaseConfigured,
       refreshProfile,
       signOut,
       clearSessionExpired,
     }),
-    [user, session, profile, loading, sessionExpired, refreshProfile, signOut, clearSessionExpired],
+    [
+      user,
+      session,
+      profile,
+      loading,
+      sessionExpired,
+      profileError,
+      refreshProfile,
+      signOut,
+      clearSessionExpired,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

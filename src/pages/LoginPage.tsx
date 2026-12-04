@@ -19,7 +19,14 @@ const ROLE_TABS: Array<{ role: UserRole; label: string; helper: string }> = [
 ];
 
 export function LoginPage() {
-  const { user, profile, loading: authLoading, sessionExpired, clearSessionExpired } = useAuth();
+  const {
+    user,
+    profile,
+    loading: authLoading,
+    sessionExpired,
+    profileError,
+    clearSessionExpired,
+  } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const state = location.state as { from?: string; sessionExpired?: boolean } | null;
@@ -137,13 +144,13 @@ export function LoginPage() {
         </div>
       )}
 
-      {error && (
+      {(error || profileError) && (
         <div
           role="alert"
           className="mb-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{error}</span>
+          <span>{error ?? profileError}</span>
         </div>
       )}
 
