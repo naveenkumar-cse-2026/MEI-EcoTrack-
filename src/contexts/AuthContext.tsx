@@ -46,8 +46,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(activeSession);
 
     try {
-      const trustedProfile = await authService.fetchTrustedProfile(activeSession.user.id);
-      if (!trustedProfile || !trustedProfile.isActive) {
+      const trustedProfile = await authService.ensureStudentProfile(activeSession.user);
+      if (!trustedProfile.isActive) {
         await authService.signOut();
         setUser(null);
         setSession(null);

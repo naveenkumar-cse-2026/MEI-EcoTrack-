@@ -74,9 +74,11 @@ export function LoginPage() {
 
       navigate(destination, { replace: true });
     } catch (err) {
-      if (err instanceof Error && err.message.includes('provisioned')) {
-        setError(err.message);
-      } else if (err instanceof Error && err.message.includes('deactivated')) {
+      if (
+        err instanceof Error &&
+        (err.message.includes('Profile provisioning failed') ||
+          err.message.includes('deactivated'))
+      ) {
         setError(err.message);
       } else {
         setError(formatAuthError(err));

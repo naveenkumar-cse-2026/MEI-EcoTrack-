@@ -125,6 +125,71 @@ export const authService = {
     return mapProfileRow(data);
   },
 
+  async ensureStudentProfile(user: User): Promise<Profile> {
+    const client = requireClient();
+
+    // 1. Check existing profile first
+    const existing = await this.fetchTrustedProfile(user.id);
+    if (existing) {
+      return existing;
+    }
+
+    // 2. Attempt server-side RPC provisioning (Migration 000007)
+    const { data: rpcData, error: rpcError } = await client
+      .rpc('ensure_student_profile')
+      .maybeSingle<ProfileRow>();
+
+    if (!rpcError && rpcData) {
+      return mapProfileRow(rpcData);
+    }
+
+    // 3. Fallback: direct authenticated student-only insert (enforced by RLS)
+    const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
+    const email = (user.email ?? '').trim().toLowerCase();
+    const fullName =
+      typeof meta.full_name === 'string' && meta.full_name.trim()
+        ? meta.full_name.trim()
+        : email.split('@')[0] || 'Student';
+
+    const { data: inserted, error: insertError } = await client
+      .from('profiles')
+      .insert({
+        id: user.id,
+        full_name: fullName,
+        email,
+        role: 'student',
+        department:
+          typeof meta.department === 'string' && meta.department.trim()
+            ? meta.department.trim()
+            : null,
+        register_number:
+          typeof meta.register_number === 'string' && meta.register_number.trim()
+            ? meta.register_number.trim().toUpperCase()
+            : null,
+        year_of_study:
+          typeof meta.year_of_study === 'string' && meta.year_of_study.trim()
+            ? meta.year_of_study.trim()
+            : null,
+        is_active: true,
+      })
+      .select(
+        'id, full_name, email, role, department, register_number, year_of_study, phone_number, staff_code, avatar_url, is_active, created_at, updated_at',
+      )
+      .single<ProfileRow>();
+
+    if (insertError) {
+      // Handle race condition if trigger/concurrent call just created it
+      const retry = await this.fetchTrustedProfile(user.id);
+      if (retry) return retry;
+
+      throw new Error(
+        `Profile provisioning failed (${insertError.code ?? 'DB'}): ${insertError.message}`,
+      );
+    }
+
+    return mapProfileRow(inserted);
+  },
+
   async signIn(
     email: string,
     password: string,
@@ -139,10 +204,12 @@ export const authService = {
       throw error ?? new Error('Invalid login credentials');
     }
 
-    const profile = await this.fetchTrustedProfile(data.user.id);
-    if (!profile) {
+    let profile: Profile;
+    try {
+      profile = await this.ensureStudentProfile(data.user);
+    } catch (provErr) {
       await client.auth.signOut();
-      throw new Error('Your account profile is not provisioned yet. Contact an administrator.');
+      throw provErr;
     }
 
     if (!profile.isActive) {
@@ -192,11 +259,11 @@ export const authService = {
           'Registration created the account, but Supabase "Confirm email" is still enabled. Disable "Confirm email" under Authentication -> Providers -> Email in Supabase Dashboard.',
         );
       }
-      const profile = await this.fetchTrustedProfile(signInData.user.id);
+      const profile = await this.ensureStudentProfile(signInData.user);
       return { session: signInData.session, profile };
     }
 
-    const profile = data.user ? await this.fetchTrustedProfile(data.user.id) : null;
+    const profile = data.user ? await this.ensureStudentProfile(data.user) : null;
     return { session: data.session, profile };
   },
 
