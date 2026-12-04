@@ -1,0 +1,237 @@
+import type { AuthError, Session, User } from '@supabase/supabase-js';
+import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import type { Profile, UserRole } from '@/types/domain';
+
+export interface StudentRegistrationInput {
+  fullName: string;
+  email: string;
+  registerNumber: string;
+  department: string;
+  yearOfStudy: string;
+  password: string;
+}
+
+export interface ProfileUpdateInput {
+  fullName: string;
+  department?: string;
+  phoneNumber?: string;
+  yearOfStudy?: string;
+}
+
+interface ProfileRow {
+  id: string;
+  full_name: string;
+  email: string;
+  role: UserRole;
+  department: string | null;
+  register_number: string | null;
+  year_of_study: string | null;
+  phone_number: string | null;
+  staff_code: string | null;
+  avatar_url: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+function mapProfileRow(row: ProfileRow): Profile {
+  return {
+    id: row.id,
+    fullName: row.full_name,
+    email: row.email,
+    role: row.role,
+    department: row.department,
+    registerNumber: row.register_number,
+    yearOfStudy: row.year_of_study,
+    phoneNumber: row.phone_number,
+    staffCode: row.staff_code,
+    avatarUrl: row.avatar_url,
+    isActive: row.is_active,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function formatAuthError(error: unknown): string {
+  if (!isSupabaseConfigured || !supabase) {
+    return 'Authentication service is not configured. Please set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.';
+  }
+
+  if (error && typeof error === 'object' && 'message' in error) {
+    const msg = String((error as AuthError).message || '').toLowerCase();
+
+    if (msg.includes('invalid login credentials')) {
+      return 'Invalid email or password. Please check your credentials and try again.';
+    }
+    if (msg.includes('email not confirmed')) {
+      return 'Please verify your email address before signing in. Check your inbox for the confirmation link.';
+    }
+    if (msg.includes('user already registered')) {
+      return 'An account with this email already exists. Try signing in or resetting your password.';
+    }
+    if (msg.includes('password should be at least')) {
+      return 'Password does not meet the minimum security requirements.';
+    }
+    if (msg.includes('rate limit') || msg.includes('too many requests')) {
+      return 'Too many attempts. Please wait a moment and try again.';
+    }
+    if (msg.includes('failed to fetch') || msg.includes('network')) {
+      return 'Network error while contacting authentication server. Please check your connection.';
+    }
+  }
+
+  return 'Unable to complete the authentication request. Please try again.';
+}
+
+function requireClient() {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error(
+      'Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to your environment.',
+    );
+  }
+  return supabase;
+}
+
+export const authService = {
+  async getSession(): Promise<Session | null> {
+    if (!supabase) return null;
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw error;
+    return data.session;
+  },
+
+  onAuthStateChange(callback: (event: string, session: Session | null) => void) {
+    if (!supabase) {
+      return { unsubscribe: () => {} };
+    }
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      callback(event, session);
+    });
+    return { unsubscribe: () => data.subscription.unsubscribe() };
+  },
+
+  async fetchTrustedProfile(userId: string): Promise<Profile | null> {
+    const client = requireClient();
+    const { data, error } = await client
+      .from('profiles')
+      .select(
+        'id, full_name, email, role, department, register_number, year_of_study, phone_number, staff_code, avatar_url, is_active, created_at, updated_at',
+      )
+      .eq('id', userId)
+      .maybeSingle<ProfileRow>();
+
+    if (error) throw error;
+    if (!data) return null;
+    return mapProfileRow(data);
+  },
+
+  async signIn(
+    email: string,
+    password: string,
+  ): Promise<{ user: User; session: Session; profile: Profile }> {
+    const client = requireClient();
+    const { data, error } = await client.auth.signInWithPassword({
+      email: email.trim().toLowerCase(),
+      password,
+    });
+
+    if (error || !data.user || !data.session) {
+      throw error ?? new Error('Invalid login credentials');
+    }
+
+    const profile = await this.fetchTrustedProfile(data.user.id);
+    if (!profile) {
+      await client.auth.signOut();
+      throw new Error('Your account profile is not provisioned yet. Contact an administrator.');
+    }
+
+    if (!profile.isActive) {
+      await client.auth.signOut();
+      throw new Error('Your account is currently deactivated. Contact an administrator.');
+    }
+
+    return { user: data.user, session: data.session, profile };
+  },
+
+  async registerStudent(input: StudentRegistrationInput): Promise<{
+    needsEmailVerification: boolean;
+  }> {
+    const client = requireClient();
+    const { data, error } = await client.auth.signUp({
+      email: input.email.trim().toLowerCase(),
+      password: input.password,
+      options: {
+        emailRedirectTo: `${window.location.origin}/login`,
+        data: {
+          full_name: input.fullName.trim(),
+          register_number: input.registerNumber.trim().toUpperCase(),
+          department: input.department.trim(),
+          year_of_study: input.yearOfStudy.trim(),
+        },
+      },
+    });
+
+    if (error) throw error;
+
+    // Supabase returns a user with identities = [] if email is already registered when email confirm is on
+    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      throw new Error('User already registered');
+    }
+
+    return {
+      needsEmailVerification: !data.session,
+    };
+  },
+
+  async requestPasswordReset(email: string): Promise<void> {
+    const client = requireClient();
+    const { error } = await client.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    if (error) throw error;
+  },
+
+  async updatePassword(newPassword: string): Promise<void> {
+    const client = requireClient();
+    const { error } = await client.auth.updateUser({ password: newPassword });
+    if (error) throw error;
+  },
+
+  async updateOwnProfile(userId: string, input: ProfileUpdateInput): Promise<Profile> {
+    const client = requireClient();
+    const { data, error } = await client
+      .from('profiles')
+      .update({
+        full_name: input.fullName.trim(),
+        department: input.department?.trim() || null,
+        phone_number: input.phoneNumber?.trim() || null,
+        year_of_study: input.yearOfStudy?.trim() || null,
+      })
+      .eq('id', userId)
+      .select(
+        'id, full_name, email, role, department, register_number, year_of_study, phone_number, staff_code, avatar_url, is_active, created_at, updated_at',
+      )
+      .single<ProfileRow>();
+
+    if (error) throw error;
+    return mapProfileRow(data);
+  },
+
+  async signOut(): Promise<void> {
+    if (!supabase) return;
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error;
+  },
+};
+
+export function getDashboardPathForRole(role: UserRole): string {
+  switch (role) {
+    case 'admin':
+      return '/admin/dashboard';
+    case 'staff':
+      return '/staff/dashboard';
+    case 'student':
+    default:
+      return '/student/dashboard';
+  }
+}

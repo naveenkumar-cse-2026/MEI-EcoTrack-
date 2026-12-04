@@ -1,0 +1,151 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+import type { Session, User } from '@supabase/supabase-js';
+import { isSupabaseConfigured } from '@/lib/supabase';
+import { authService } from '@/services/authService';
+import type { Profile, UserRole } from '@/types/domain';
+
+interface AuthContextValue {
+  user: User | null;
+  session: Session | null;
+  profile: Profile | null;
+  role: UserRole | null;
+  loading: boolean;
+  sessionExpired: boolean;
+  isConfigured: boolean;
+  refreshProfile: () => Promise<void>;
+  signOut: () => Promise<void>;
+  clearSessionExpired: () => void;
+}
+
+const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [sessionExpired, setSessionExpired] = useState<boolean>(false);
+
+  const loadProfileForSession = useCallback(async (activeSession: Session | null) => {
+    if (!activeSession?.user) {
+      setUser(null);
+      setSession(null);
+      setProfile(null);
+      return;
+    }
+
+    setUser(activeSession.user);
+    setSession(activeSession);
+
+    try {
+      const trustedProfile = await authService.fetchTrustedProfile(activeSession.user.id);
+      if (!trustedProfile || !trustedProfile.isActive) {
+        await authService.signOut();
+        setUser(null);
+        setSession(null);
+        setProfile(null);
+        return;
+      }
+      setProfile(trustedProfile);
+    } catch {
+      setProfile(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+
+    if (!isSupabaseConfigured) {
+      setLoading(false);
+      return;
+    }
+
+    authService
+      .getSession()
+      .then(async (initialSession) => {
+        if (!mounted) return;
+        await loadProfileForSession(initialSession);
+      })
+      .finally(() => {
+        if (mounted) setLoading(false);
+      });
+
+    const { unsubscribe } = authService.onAuthStateChange(async (event, nextSession) => {
+      if (!mounted) return;
+
+      if (event === 'SIGNED_OUT') {
+        setUser(null);
+        setSession(null);
+        setProfile(null);
+        setLoading(false);
+        return;
+      }
+
+      if (event === 'TOKEN_REFRESHED' && !nextSession) {
+        setSessionExpired(true);
+      }
+
+      await loadProfileForSession(nextSession);
+      if (mounted) setLoading(false);
+    });
+
+    return () => {
+      mounted = false;
+      unsubscribe();
+    };
+  }, [loadProfileForSession]);
+
+  const refreshProfile = useCallback(async () => {
+    if (!user) return;
+    const updated = await authService.fetchTrustedProfile(user.id);
+    if (updated) {
+      setProfile(updated);
+    }
+  }, [user]);
+
+  const signOut = useCallback(async () => {
+    await authService.signOut();
+    setUser(null);
+    setSession(null);
+    setProfile(null);
+    setSessionExpired(false);
+  }, []);
+
+  const clearSessionExpired = useCallback(() => {
+    setSessionExpired(false);
+  }, []);
+
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      user,
+      session,
+      profile,
+      role: profile?.role ?? null,
+      loading,
+      sessionExpired,
+      isConfigured: isSupabaseConfigured,
+      refreshProfile,
+      signOut,
+      clearSessionExpired,
+    }),
+    [user, session, profile, loading, sessionExpired, refreshProfile, signOut, clearSessionExpired],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return ctx;
+}
