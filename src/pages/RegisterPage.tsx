@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { Link, Navigate } from 'react-router-dom';
-import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { AuthLayout } from '@/components/auth/AuthLayout';
 import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/contexts/AuthContext';
@@ -14,6 +14,7 @@ const YEAR_OPTIONS = ['1st Year', '2nd Year', '3rd Year', '4th Year', 'PG / Rese
 
 export function RegisterPage() {
   const { user, profile, loading: authLoading } = useAuth();
+  const navigate = useNavigate();
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -27,7 +28,6 @@ export function RegisterPage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   if (!authLoading && user && profile) {
     return <Navigate to={getDashboardPathForRole(profile.role)} replace />;
@@ -38,7 +38,6 @@ export function RegisterPage() {
     if (submitting) return;
 
     setError(null);
-    setSuccessMessage(null);
 
     if (fullName.trim().length < 2) {
       setError('Please enter your full name.');
@@ -77,7 +76,7 @@ export function RegisterPage() {
 
     setSubmitting(true);
     try {
-      const { needsEmailVerification } = await authService.registerStudent({
+      const { profile: createdProfile } = await authService.registerStudent({
         fullName,
         email,
         registerNumber,
@@ -86,13 +85,16 @@ export function RegisterPage() {
         password,
       });
 
-      setSuccessMessage(
-        needsEmailVerification
-          ? 'Registration successful! Please check your college email inbox to verify your account before signing in.'
-          : 'Registration successful! Redirecting to your Student Dashboard…',
-      );
+      const targetPath = createdProfile
+        ? getDashboardPathForRole(createdProfile.role)
+        : '/student/dashboard';
+      navigate(targetPath, { replace: true });
     } catch (err) {
-      setError(formatAuthError(err));
+      if (err instanceof Error && err.message.includes('Confirm email')) {
+        setError(err.message);
+      } else {
+        setError(formatAuthError(err));
+      }
     } finally {
       setSubmitting(false);
     }
@@ -121,20 +123,7 @@ export function RegisterPage() {
         </div>
       )}
 
-      {successMessage ? (
-        <div className="space-y-4">
-          <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
-            <span>{successMessage}</span>
-          </div>
-          <Link to="/login" className="block">
-            <Button variant="primary" className="w-full">
-              Go to Sign In
-            </Button>
-          </Link>
-        </div>
-      ) : (
-        <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
+      <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
           <div>
             <label htmlFor="reg-name" className="mb-1 block text-xs font-medium text-neutral-700">
               Full Name
@@ -282,7 +271,6 @@ export function RegisterPage() {
             )}
           </Button>
         </form>
-      )}
     </AuthLayout>
   );
 }

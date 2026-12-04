@@ -64,7 +64,7 @@ export function formatAuthError(error: unknown): string {
       return 'Invalid email or password. Please check your credentials and try again.';
     }
     if (msg.includes('email not confirmed')) {
-      return 'Please verify your email address before signing in. Check your inbox for the confirmation link.';
+      return 'Account email is not yet confirmed on the authentication server. Run migration 000006 in Supabase SQL Editor and disable "Confirm email" in Supabase Auth Providers.';
     }
     if (msg.includes('user already registered')) {
       return 'An account with this email already exists. Try signing in or resetting your password.';
@@ -154,14 +154,16 @@ export const authService = {
   },
 
   async registerStudent(input: StudentRegistrationInput): Promise<{
-    needsEmailVerification: boolean;
+    session: Session | null;
+    profile: Profile | null;
   }> {
     const client = requireClient();
+    const normalizedEmail = input.email.trim().toLowerCase();
+
     const { data, error } = await client.auth.signUp({
-      email: input.email.trim().toLowerCase(),
+      email: normalizedEmail,
       password: input.password,
       options: {
-        emailRedirectTo: `${window.location.origin}/login`,
         data: {
           full_name: input.fullName.trim(),
           register_number: input.registerNumber.trim().toUpperCase(),
@@ -173,14 +175,29 @@ export const authService = {
 
     if (error) throw error;
 
-    // Supabase returns a user with identities = [] if email is already registered when email confirm is on
+    // Supabase returns identities = [] if email is already registered
     if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
       throw new Error('User already registered');
     }
 
-    return {
-      needsEmailVerification: !data.session,
-    };
+    if (!data.session) {
+      // Fallback: if Confirm Email is disabled, signUp returns a session directly.
+      // If null, attempt immediate password sign-in or surface clear server config error.
+      const { data: signInData, error: signInErr } = await client.auth.signInWithPassword({
+        email: normalizedEmail,
+        password: input.password,
+      });
+      if (signInErr || !signInData.session || !signInData.user) {
+        throw new Error(
+          'Registration created the account, but Supabase "Confirm email" is still enabled. Disable "Confirm email" under Authentication -> Providers -> Email in Supabase Dashboard.',
+        );
+      }
+      const profile = await this.fetchTrustedProfile(signInData.user.id);
+      return { session: signInData.session, profile };
+    }
+
+    const profile = data.user ? await this.fetchTrustedProfile(data.user.id) : null;
+    return { session: data.session, profile };
   },
 
   async requestPasswordReset(email: string): Promise<void> {
