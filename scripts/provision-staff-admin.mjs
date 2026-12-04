@@ -2,13 +2,18 @@
  * MEI EcoTrack — Server-Side Admin & Cleaning Staff Provisioning Script
  *
  * SECURITY:
- * - Run ONLY from a trusted local/server terminal, NEVER from frontend code.
- * - Reads SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY from environment variables.
- * - Generates strong temporary passwords via crypto.randomBytes.
+ * - Run ONLY from a trusted server/local terminal, NEVER from frontend code.
+ * - Reads SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, and optional initial passwords
+ *   from environment variables. Never hardcodes credentials in source files.
+ * - Forces must_change_password = true on both auth.users and public.profiles.
  *
  * Usage (PowerShell):
  *   $env:SUPABASE_URL="https://your-project.supabase.co"
  *   $env:SUPABASE_SERVICE_ROLE_KEY="your-service-role-key"
+ *   $env:ADMIN_EMAIL="admin@mahendra.info"
+ *   $env:STAFF_EMAIL="staff1@mahendra.info"
+ *   $env:ADMIN_INITIAL_PASSWORD="<your-initial-password>"
+ *   $env:STAFF_INITIAL_PASSWORD="<your-initial-password>"
  *   node scripts/provision-staff-admin.mjs
  */
 
@@ -19,7 +24,9 @@ const url = process.env.SUPABASE_URL?.trim();
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 
 if (!url || !serviceRoleKey) {
-  console.error('Error: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY environment variables are required.');
+  console.error(
+    'Error: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY environment variables are required.',
+  );
   process.exit(1);
 }
 
@@ -31,9 +38,15 @@ function generateTempPassword() {
   return `MEI-${crypto.randomBytes(9).toString('base64url')}!9`;
 }
 
-async function upsertPrivilegedAccount({ email, fullName, role, staffCode = null }) {
+async function upsertPrivilegedAccount({
+  email,
+  fullName,
+  role,
+  staffCode = null,
+  initialPassword,
+}) {
   const normalizedEmail = email.trim().toLowerCase();
-  const tempPassword = generateTempPassword();
+  const passwordToSet = initialPassword?.trim() || generateTempPassword();
 
   const { data: listData, error: listErr } = await adminClient.auth.admin.listUsers({
     page: 1,
@@ -48,9 +61,12 @@ async function upsertPrivilegedAccount({ email, fullName, role, staffCode = null
     const { data: updated, error: updErr } = await adminClient.auth.admin.updateUserById(
       existing.id,
       {
-        password: tempPassword,
+        password: passwordToSet,
         email_confirm: true,
-        user_metadata: { full_name: fullName },
+        user_metadata: {
+          full_name: fullName,
+          must_change_password: true,
+        },
       },
     );
     if (updErr) throw updErr;
@@ -58,9 +74,12 @@ async function upsertPrivilegedAccount({ email, fullName, role, staffCode = null
   } else {
     const { data: created, error: createErr } = await adminClient.auth.admin.createUser({
       email: normalizedEmail,
-      password: tempPassword,
+      password: passwordToSet,
       email_confirm: true,
-      user_metadata: { full_name: fullName },
+      user_metadata: {
+        full_name: fullName,
+        must_change_password: true,
+      },
     });
     if (createErr) throw createErr;
     userId = created.user.id;
@@ -74,12 +93,19 @@ async function upsertPrivilegedAccount({ email, fullName, role, staffCode = null
       role,
       staff_code: staffCode,
       is_active: true,
+      must_change_password: true,
     },
     { onConflict: 'id' },
   );
   if (profErr) throw profErr;
 
-  return { email: normalizedEmail, tempPassword, role, action: existing ? 'reset' : 'created' };
+  return {
+    email: normalizedEmail,
+    role,
+    action: existing ? 'reset' : 'created',
+    usedGeneratedPassword: !initialPassword?.trim(),
+    generatedPassword: !initialPassword?.trim() ? passwordToSet : null,
+  };
 }
 
 async function main() {
@@ -90,6 +116,7 @@ async function main() {
     email: adminEmail,
     fullName: 'MEI Campus Administrator',
     role: 'admin',
+    initialPassword: process.env.ADMIN_INITIAL_PASSWORD,
   });
 
   const staffResult = await upsertPrivilegedAccount({
@@ -97,11 +124,20 @@ async function main() {
     fullName: 'MEI Cleaning Staff 01',
     role: 'staff',
     staffCode: 'MEI-STAFF-001',
+    initialPassword: process.env.STAFF_INITIAL_PASSWORD,
   });
 
-  console.log('\nProvisioned accounts (save these temporary passwords securely and change after first login):');
-  console.log(`ADMIN (${adminResult.action}): email=${adminResult.email} | tempPassword=${adminResult.tempPassword}`);
-  console.log(`STAFF (${staffResult.action}): email=${staffResult.email} | tempPassword=${staffResult.tempPassword}`);
+  console.log('\nProvisioning complete (must_change_password = true):');
+  console.log(
+    `ADMIN (${adminResult.action}): ${adminResult.email}${
+      adminResult.generatedPassword ? ` | tempPassword=${adminResult.generatedPassword}` : ''
+    }`,
+  );
+  console.log(
+    `STAFF (${staffResult.action}): ${staffResult.email}${
+      staffResult.generatedPassword ? ` | tempPassword=${staffResult.generatedPassword}` : ''
+    }`,
+  );
 }
 
 main().catch((err) => {

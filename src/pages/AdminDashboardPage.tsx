@@ -12,6 +12,7 @@ import {
   MapPin,
   Settings,
   ShieldCheck,
+  User,
   UserCheck,
   Users,
 } from 'lucide-react';
@@ -35,6 +36,7 @@ export const ADMIN_NAV: NavItem[] = [
   { label: 'Analytics', to: '/admin/analytics', icon: <BarChart3 className="h-4 w-4" /> },
   { label: 'Users', to: '/admin/users', icon: <Users className="h-4 w-4" /> },
   { label: 'Settings', to: '/admin/settings', icon: <Settings className="h-4 w-4" /> },
+  { label: 'Profile', to: '/admin/profile', icon: <User className="h-4 w-4" /> },
 ];
 
 export function AdminDashboardPage() {

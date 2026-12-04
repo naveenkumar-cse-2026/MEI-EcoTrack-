@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { ADMIN_NAV, AdminDashboardPage } from '@/pages/AdminDashboardPage';
 import { CampusMapPage } from '@/pages/CampusMapPage';
+import { ChangePasswordPage } from '@/pages/ChangePasswordPage';
 import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage';
 import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/LoginPage';
@@ -33,6 +34,14 @@ export function AppRouter() {
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route
+          path="/change-password"
+          element={
+            <ProtectedRoute allowedRoles={['student', 'staff', 'admin']}>
+              <ChangePasswordPage />
+            </ProtectedRoute>
+          }
+        />
         <Route path="/unauthorized" element={<UnauthorizedPage />} />
 
         {/* Student Protected Routes */}
@@ -212,6 +221,14 @@ export function AppRouter() {
           element={
             <ProtectedRoute allowedRoles={['admin']}>
               <NotificationsPage role="admin" navItems={ADMIN_NAV} />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/profile"
+          element={
+            <ProtectedRoute allowedRoles={['admin']}>
+              <ProfilePage navItems={ADMIN_NAV} />
             </ProtectedRoute>
           }
         />

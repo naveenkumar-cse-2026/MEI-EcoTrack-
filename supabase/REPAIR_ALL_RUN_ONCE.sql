@@ -22,7 +22,8 @@ alter table public.profiles
   add column if not exists year_of_study text,
   add column if not exists phone_number text,
   add column if not exists staff_code text,
-  add column if not exists avatar_url text;
+  add column if not exists avatar_url text,
+  add column if not exists must_change_password boolean not null default false;
 
 -- 3. Backfill missing profiles for existing auth.users (assigns 'student' role only)
 insert into public.profiles (

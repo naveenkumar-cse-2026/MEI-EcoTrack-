@@ -40,7 +40,14 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
 
   if (!authLoading && user && profile) {
-    return <Navigate to={getDashboardPathForRole(profile.role)} replace />;
+    const mustChange =
+      Boolean(profile.mustChangePassword) || user.user_metadata?.must_change_password === true;
+    return (
+      <Navigate
+        to={mustChange ? '/change-password' : getDashboardPathForRole(profile.role)}
+        replace
+      />
+    );
   }
 
   const activeTab = ROLE_TABS.find((t) => t.role === selectedPortal) ?? ROLE_TABS[0];
@@ -65,7 +72,19 @@ export function LoginPage() {
 
     setSubmitting(true);
     try {
-      const { profile: trustedProfile } = await authService.signIn(trimmedEmail, password);
+      const { user: signedInUser, profile: trustedProfile } = await authService.signIn(
+        trimmedEmail,
+        password,
+      );
+
+      const mustChange =
+        Boolean(trustedProfile.mustChangePassword) ||
+        signedInUser.user_metadata?.must_change_password === true;
+
+      if (mustChange) {
+        navigate('/change-password', { replace: true });
+        return;
+      }
 
       // Verify trusted database role matches the selected portal
       if (trustedProfile.role !== selectedPortal) {

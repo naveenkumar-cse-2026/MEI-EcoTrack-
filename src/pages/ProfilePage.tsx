@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { CheckCircle2, Loader2, LogOut, ShieldCheck, User } from 'lucide-react';
+import { CheckCircle2, KeyRound, Loader2, LogOut, ShieldCheck, User } from 'lucide-react';
+import { ChangePasswordForm } from '@/components/auth/ChangePasswordForm';
 import { AppShell, type NavItem } from '@/components/layout/AppShell';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -192,6 +193,18 @@ export function ProfilePage({ navItems }: ProfilePageProps) {
               Sign Out
             </Button>
           </div>
+        </Card>
+        <Card className="lg:col-span-2">
+          <div className="mb-4 flex items-center gap-2 text-forest-700">
+            <KeyRound className="h-4 w-4" />
+            <div>
+              <h3 className="text-base font-semibold text-neutral-900">Change Password</h3>
+              <p className="text-xs text-neutral-500">
+                Verify your current password to set a new password via Supabase Auth.
+              </p>
+            </div>
+          </div>
+          <ChangePasswordForm />
         </Card>
       </div>
     </AppShell>

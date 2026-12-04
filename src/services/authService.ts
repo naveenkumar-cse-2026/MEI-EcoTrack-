@@ -30,6 +30,7 @@ interface ProfileRow {
   staff_code: string | null;
   avatar_url: string | null;
   is_active: boolean;
+  must_change_password?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -47,6 +48,7 @@ function mapProfileRow(row: ProfileRow): Profile {
     staffCode: row.staff_code,
     avatarUrl: row.avatar_url,
     isActive: row.is_active,
+    mustChangePassword: Boolean(row.must_change_password),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -115,7 +117,7 @@ export const authService = {
     const { data, error } = await client
       .from('profiles')
       .select(
-        'id, full_name, email, role, department, register_number, year_of_study, phone_number, staff_code, avatar_url, is_active, created_at, updated_at',
+        'id, full_name, email, role, department, register_number, year_of_study, phone_number, staff_code, avatar_url, is_active, must_change_password, created_at, updated_at',
       )
       .eq('id', userId)
       .maybeSingle<ProfileRow>();
@@ -173,7 +175,7 @@ export const authService = {
         is_active: true,
       })
       .select(
-        'id, full_name, email, role, department, register_number, year_of_study, phone_number, staff_code, avatar_url, is_active, created_at, updated_at',
+        'id, full_name, email, role, department, register_number, year_of_study, phone_number, staff_code, avatar_url, is_active, must_change_password, created_at, updated_at',
       )
       .single<ProfileRow>();
 
@@ -281,6 +283,41 @@ export const authService = {
     if (error) throw error;
   },
 
+  async changePasswordWithCurrent(input: {
+    userId: string;
+    email: string;
+    currentPassword: string;
+    newPassword: string;
+  }): Promise<void> {
+    const client = requireClient();
+
+    if (input.currentPassword === input.newPassword) {
+      throw new Error('New password must be different from your current password.');
+    }
+
+    // Verify current password against Supabase Auth
+    const { error: verifyError } = await client.auth.signInWithPassword({
+      email: input.email.trim().toLowerCase(),
+      password: input.currentPassword,
+    });
+    if (verifyError) {
+      throw new Error('Current password is incorrect.');
+    }
+
+    // Update password in Supabase Auth (keeps user signed in)
+    const { error: updateErr } = await client.auth.updateUser({
+      password: input.newPassword,
+      data: { must_change_password: false },
+    });
+    if (updateErr) throw updateErr;
+
+    // Clear must_change_password flag on profile
+    await client
+      .from('profiles')
+      .update({ must_change_password: false })
+      .eq('id', input.userId);
+  },
+
   async updateOwnProfile(userId: string, input: ProfileUpdateInput): Promise<Profile> {
     const client = requireClient();
     const { data, error } = await client
@@ -293,7 +330,7 @@ export const authService = {
       })
       .eq('id', userId)
       .select(
-        'id, full_name, email, role, department, register_number, year_of_study, phone_number, staff_code, avatar_url, is_active, created_at, updated_at',
+        'id, full_name, email, role, department, register_number, year_of_study, phone_number, staff_code, avatar_url, is_active, must_change_password, created_at, updated_at',
       )
       .single<ProfileRow>();
 

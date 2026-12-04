@@ -57,6 +57,7 @@ export interface Profile {
   staffCode?: string | null;
   avatarUrl?: string | null;
   isActive: boolean;
+  mustChangePassword?: boolean;
   createdAt: string;
   updatedAt: string;
 }
