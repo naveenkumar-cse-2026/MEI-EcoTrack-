@@ -60,9 +60,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       setProfile(trustedProfile);
     } catch (err) {
-      await authService.signOut();
-      setUser(null);
-      setSession(null);
       setProfile(null);
       setProfileError(
         err instanceof Error ? err.message : 'Unable to load or provision user profile.',

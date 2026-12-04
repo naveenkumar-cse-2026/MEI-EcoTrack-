@@ -23,12 +23,12 @@ interface ProfileRow {
   full_name: string;
   email: string;
   role: UserRole;
-  department: string | null;
-  register_number: string | null;
-  year_of_study: string | null;
-  phone_number: string | null;
-  staff_code: string | null;
-  avatar_url: string | null;
+  department?: string | null;
+  register_number?: string | null;
+  year_of_study?: string | null;
+  phone_number?: string | null;
+  staff_code?: string | null;
+  avatar_url?: string | null;
   is_active: boolean;
   must_change_password?: boolean;
   created_at: string;
@@ -41,13 +41,13 @@ function mapProfileRow(row: ProfileRow): Profile {
     fullName: row.full_name,
     email: row.email,
     role: row.role,
-    department: row.department,
-    registerNumber: row.register_number,
-    yearOfStudy: row.year_of_study,
-    phoneNumber: row.phone_number,
-    staffCode: row.staff_code,
-    avatarUrl: row.avatar_url,
-    isActive: row.is_active,
+    department: row.department ?? null,
+    registerNumber: row.register_number ?? null,
+    yearOfStudy: row.year_of_study ?? null,
+    phoneNumber: row.phone_number ?? null,
+    staffCode: row.staff_code ?? null,
+    avatarUrl: row.avatar_url ?? null,
+    isActive: row.is_active ?? true,
     mustChangePassword: Boolean(row.must_change_password),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -116,9 +116,7 @@ export const authService = {
     const client = requireClient();
     const { data, error } = await client
       .from('profiles')
-      .select(
-        'id, full_name, email, role, department, register_number, year_of_study, phone_number, staff_code, avatar_url, is_active, must_change_password, created_at, updated_at',
-      )
+      .select('*')
       .eq('id', userId)
       .maybeSingle<ProfileRow>();
 
@@ -174,9 +172,7 @@ export const authService = {
             : null,
         is_active: true,
       })
-      .select(
-        'id, full_name, email, role, department, register_number, year_of_study, phone_number, staff_code, avatar_url, is_active, must_change_password, created_at, updated_at',
-      )
+      .select('*')
       .single<ProfileRow>();
 
     if (insertError) {
@@ -307,15 +303,8 @@ export const authService = {
     // Update password in Supabase Auth (keeps user signed in)
     const { error: updateErr } = await client.auth.updateUser({
       password: input.newPassword,
-      data: { must_change_password: false },
     });
     if (updateErr) throw updateErr;
-
-    // Clear must_change_password flag on profile
-    await client
-      .from('profiles')
-      .update({ must_change_password: false })
-      .eq('id', input.userId);
   },
 
   async updateOwnProfile(userId: string, input: ProfileUpdateInput): Promise<Profile> {
@@ -329,9 +318,7 @@ export const authService = {
         year_of_study: input.yearOfStudy?.trim() || null,
       })
       .eq('id', userId)
-      .select(
-        'id, full_name, email, role, department, register_number, year_of_study, phone_number, staff_code, avatar_url, is_active, must_change_password, created_at, updated_at',
-      )
+      .select('*')
       .single<ProfileRow>();
 
     if (error) throw error;
