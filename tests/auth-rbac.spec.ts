@@ -8,11 +8,11 @@
  */
 import { test, expect } from '@playwright/test';
 
-const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL || 'admin@mahendra.info';
+const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL || 'admin@mahendraa.info';
 const ADMIN_INIT_PW = process.env.E2E_ADMIN_INITIAL_PASSWORD || '';
 const ADMIN_NEW_PW = process.env.E2E_ADMIN_NEW_PASSWORD || '';
 
-const STAFF_EMAIL = process.env.E2E_STAFF_EMAIL || 'staff1@mahendra.info';
+const STAFF_EMAIL = process.env.E2E_STAFF_EMAIL || 'staff1@mahendraa.info';
 const STAFF_INIT_PW = process.env.E2E_STAFF_INITIAL_PASSWORD || '';
 const STAFF_NEW_PW = process.env.E2E_STAFF_NEW_PASSWORD || '';
 
