@@ -192,7 +192,7 @@ export function ChangePasswordForm({
               Updating…
             </>
           ) : (
-            'Update Password'
+            'Save Changes'
           )}
         </Button>
       </div>

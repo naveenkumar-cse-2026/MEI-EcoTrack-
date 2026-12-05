@@ -21,6 +21,7 @@ interface AuthContextValue {
   sessionExpired: boolean;
   profileError: string | null;
   isConfigured: boolean;
+  setAuthData: (user: User, session: Session, profile: Profile) => void;
   refreshProfile: () => Promise<void>;
   signOut: () => Promise<void>;
   clearSessionExpired: () => void;
@@ -100,6 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setSessionExpired(true);
       }
 
+      setLoading(true);
       await loadProfileForSession(nextSession);
       if (mounted) setLoading(false);
     });
@@ -109,6 +111,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       unsubscribe();
     };
   }, [loadProfileForSession]);
+
+  const setAuthData = useCallback(
+    (nextUser: User, nextSession: Session, nextProfile: Profile) => {
+      setUser(nextUser);
+      setSession(nextSession);
+      setProfile(nextProfile);
+      setProfileError(null);
+      setSessionExpired(false);
+      setLoading(false);
+    },
+    [],
+  );
 
   const refreshProfile = useCallback(async () => {
     if (!user) return;
@@ -141,6 +155,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sessionExpired,
       profileError,
       isConfigured: isSupabaseConfigured,
+      setAuthData,
       refreshProfile,
       signOut,
       clearSessionExpired,
@@ -152,6 +167,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       sessionExpired,
       profileError,
+      setAuthData,
       refreshProfile,
       signOut,
       clearSessionExpired,

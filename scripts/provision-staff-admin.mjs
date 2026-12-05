@@ -10,8 +10,8 @@
  * Usage (PowerShell):
  *   $env:SUPABASE_URL="https://your-project.supabase.co"
  *   $env:SUPABASE_SERVICE_ROLE_KEY="your-service-role-key"
- *   $env:ADMIN_EMAIL="admin@mahendraa.info"
- *   $env:STAFF_EMAIL="staff1@mahendraa.info"
+ *   $env:ADMIN_EMAIL="admin@mahendra.info"
+ *   $env:STAFF_EMAIL="staff1@mahendra.info"
  *   $env:ADMIN_INITIAL_PASSWORD="<your-initial-password>"
  *   $env:STAFF_INITIAL_PASSWORD="<your-initial-password>"
  *   node scripts/provision-staff-admin.mjs
@@ -65,7 +65,7 @@ async function upsertPrivilegedAccount({
         email_confirm: true,
         user_metadata: {
           full_name: fullName,
-          must_change_password: true,
+          must_change_password: false,
         },
       },
     );
@@ -93,7 +93,7 @@ async function upsertPrivilegedAccount({
       role,
       staff_code: staffCode,
       is_active: true,
-      must_change_password: true,
+      must_change_password: false,
     },
     { onConflict: 'id' },
   );
@@ -109,8 +109,8 @@ async function upsertPrivilegedAccount({
 }
 
 async function main() {
-  const adminEmail = process.env.ADMIN_EMAIL || 'admin@mahendraa.info';
-  const staffEmail = process.env.STAFF_EMAIL || 'staff1@mahendraa.info';
+  const adminEmail = process.env.ADMIN_EMAIL || 'admin@mahendra.info';
+  const staffEmail = process.env.STAFF_EMAIL || 'staff1@mahendra.info';
 
   const adminResult = await upsertPrivilegedAccount({
     email: adminEmail,

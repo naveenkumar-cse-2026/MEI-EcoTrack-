@@ -33,13 +33,6 @@ export function ProtectedRoute({ allowedRoles, children }: ProtectedRouteProps) 
     );
   }
 
-  const mustChange =
-    Boolean(profile.mustChangePassword) || user.user_metadata?.must_change_password === true;
-
-  if (mustChange && location.pathname !== '/change-password') {
-    return <Navigate to="/change-password" replace />;
-  }
-
   if (!allowedRoles.includes(profile.role)) {
     return <Navigate to="/unauthorized" replace state={{ attemptedPath: location.pathname }} />;
   }

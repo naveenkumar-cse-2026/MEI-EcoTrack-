@@ -25,6 +25,7 @@ export function LoginPage() {
     loading: authLoading,
     sessionExpired,
     profileError,
+    setAuthData,
     clearSessionExpired,
   } = useAuth();
   const navigate = useNavigate();
@@ -40,14 +41,7 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
 
   if (!authLoading && user && profile) {
-    const mustChange =
-      Boolean(profile.mustChangePassword) || user.user_metadata?.must_change_password === true;
-    return (
-      <Navigate
-        to={mustChange ? '/change-password' : getDashboardPathForRole(profile.role)}
-        replace
-      />
-    );
+    return <Navigate to={getDashboardPathForRole(profile.role)} replace />;
   }
 
   const activeTab = ROLE_TABS.find((t) => t.role === selectedPortal) ?? ROLE_TABS[0];
@@ -72,21 +66,15 @@ export function LoginPage() {
 
     setSubmitting(true);
     try {
-      const { user: signedInUser, profile: trustedProfile } = await authService.signIn(
-        trimmedEmail,
-        password,
-      );
+      const {
+        user: signedInUser,
+        session: signedInSession,
+        profile: trustedProfile,
+      } = await authService.signIn(trimmedEmail, password);
 
-      const mustChange =
-        Boolean(trustedProfile.mustChangePassword) ||
-        signedInUser.user_metadata?.must_change_password === true;
+      setAuthData(signedInUser, signedInSession, trustedProfile);
 
-      if (mustChange) {
-        navigate('/change-password', { replace: true });
-        return;
-      }
-
-      // Redirect immediately to the role's dashboard based on trusted DB role
+      // Redirect directly to the role's dashboard based on trusted DB role
       if (trustedProfile.role !== selectedPortal) {
         const targetPath = getDashboardPathForRole(trustedProfile.role);
         navigate(targetPath, { replace: true });
