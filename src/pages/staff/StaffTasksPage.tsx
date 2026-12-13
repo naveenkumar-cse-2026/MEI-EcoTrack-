@@ -4,11 +4,12 @@ import {
   AlertCircle,
   CheckCircle2,
   ClipboardList,
-  ImagePlus,
   Loader2,
   MapPin,
   Navigation,
   Play,
+  Trash2,
+  Upload,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Badge } from '@/components/ui/Badge';
@@ -73,10 +74,27 @@ export function StaffTasksPage() {
 
     const compressed = await compressImageIfNeeded(file);
     setAfterPhotos((prev) => ({ ...prev, [assignmentId]: compressed }));
-    setAfterPreviews((prev) => ({
-      ...prev,
-      [assignmentId]: URL.createObjectURL(compressed),
-    }));
+    setAfterPreviews((prev) => {
+      if (prev[assignmentId]) URL.revokeObjectURL(prev[assignmentId]);
+      return {
+        ...prev,
+        [assignmentId]: URL.createObjectURL(compressed),
+      };
+    });
+  }
+
+  function handleRemoveAfterPhoto(assignmentId: string) {
+    setAfterPhotos((prev) => {
+      const next = { ...prev };
+      delete next[assignmentId];
+      return next;
+    });
+    setAfterPreviews((prev) => {
+      const next = { ...prev };
+      if (next[assignmentId]) URL.revokeObjectURL(next[assignmentId]);
+      delete next[assignmentId];
+      return next;
+    });
   }
 
   async function handleAccept(t: StaffTaskItem) {
@@ -279,8 +297,8 @@ export function StaffTasksPage() {
                       <div className="space-y-3">
                         <div className="flex flex-wrap items-center gap-3">
                           <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-neutral-200 bg-white px-3.5 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-50">
-                            <ImagePlus className="h-4 w-4 text-forest-700" />
-                            Upload Image from Device
+                            <Upload className="h-4 w-4 text-forest-700" />
+                            Upload After Photo
                             <input
                               type="file"
                               accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
@@ -288,6 +306,17 @@ export function StaffTasksPage() {
                               className="hidden"
                             />
                           </label>
+                          {afterPhotos[t.assignment.id] && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              icon={<Trash2 className="h-3.5 w-3.5 text-rose-600" />}
+                              onClick={() => handleRemoveAfterPhoto(t.assignment.id)}
+                            >
+                              Remove
+                            </Button>
+                          )}
                           <input
                             type="text"
                             value={remarksMap[t.assignment.id] ?? ''}
