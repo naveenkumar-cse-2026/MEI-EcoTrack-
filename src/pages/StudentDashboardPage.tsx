@@ -2,10 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
-  Camera,
   CheckCircle2,
   Clock,
   FileText,
+  ImagePlus,
   LayoutDashboard,
   MapPin,
   PlusCircle,
@@ -28,7 +28,7 @@ import { reportService, type ReportWithRelations } from '@/services/reportServic
 
 export const STUDENT_NAV: NavItem[] = [
   { label: 'Dashboard', to: '/student/dashboard', icon: <LayoutDashboard className="h-4 w-4" /> },
-  { label: 'Report Waste', to: '/student/report', icon: <Camera className="h-4 w-4" /> },
+  { label: 'Report Waste', to: '/student/report', icon: <ImagePlus className="h-4 w-4" /> },
   { label: 'My Reports', to: '/student/my-reports', icon: <FileText className="h-4 w-4" /> },
   { label: 'Map', to: '/student/map', icon: <MapPin className="h-4 w-4" /> },
   { label: 'Profile', to: '/student/profile', icon: <User className="h-4 w-4" /> },
@@ -134,9 +134,9 @@ export function StudentDashboardPage() {
 
             {reports.length === 0 ? (
               <EmptyState
-                icon={<Camera className="h-5 w-5" />}
+                icon={<ImagePlus className="h-5 w-5" />}
                 title="No submitted reports yet"
-                description="Capture a photo, attach GPS coordinates, choose a campus building, and submit."
+                description="Upload a waste photo from your device, attach GPS coordinates, choose a campus building, and submit."
                 action={
                   <Link to="/student/report">
                     <Button size="sm">Report Waste</Button>

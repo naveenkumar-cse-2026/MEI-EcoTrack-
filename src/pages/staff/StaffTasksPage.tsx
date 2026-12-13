@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
-  Camera,
   CheckCircle2,
   ClipboardList,
+  ImagePlus,
   Loader2,
   MapPin,
   Navigation,
@@ -279,12 +279,11 @@ export function StaffTasksPage() {
                       <div className="space-y-3">
                         <div className="flex flex-wrap items-center gap-3">
                           <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-neutral-200 bg-white px-3.5 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-50">
-                            <Camera className="h-4 w-4 text-forest-700" />
-                            Capture / Upload After Photo
+                            <ImagePlus className="h-4 w-4 text-forest-700" />
+                            Upload Image from Device
                             <input
                               type="file"
-                              accept="image/jpeg,image/png,image/webp"
-                              capture="environment"
+                              accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                               onChange={(e) => void handleSelectAfterPhoto(t.assignment.id, e)}
                               className="hidden"
                             />

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'r
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
-  Camera,
   CheckCircle2,
   Compass,
   ImagePlus,
@@ -30,8 +29,7 @@ export function ReportWastePage() {
   const { profile } = useAuth();
   const navigate = useNavigate();
 
-  const cameraInputRef = useRef<HTMLInputElement | null>(null);
-  const galleryInputRef = useRef<HTMLInputElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [buildings, setBuildings] = useState<Building[]>([]);
   const [zones, setZones] = useState<CampusZone[]>([]);
@@ -161,7 +159,7 @@ export function ReportWastePage() {
     setError(null);
 
     if (!photoFile) {
-      setError('Please capture or upload a waste photograph.');
+      setError('Please upload a waste photograph from your device.');
       return;
     }
 
@@ -247,7 +245,7 @@ export function ReportWastePage() {
     <AppShell
       role="student"
       title="Report Waste"
-      subtitle="Capture a photo, attach campus location, and submit in real time."
+      subtitle="Upload a waste photograph from your device, attach campus location, and submit in real time."
       navItems={STUDENT_NAV}
     >
       <form onSubmit={handleSubmit} className="grid gap-6 lg:grid-cols-5" noValidate>
@@ -260,17 +258,9 @@ export function ReportWastePage() {
             </div>
 
             <input
-              ref={cameraInputRef}
+              ref={fileInputRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp"
-              capture="environment"
-              onChange={handleFileSelection}
-              className="hidden"
-            />
-            <input
-              ref={galleryInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
               onChange={handleFileSelection}
               className="hidden"
             />
@@ -292,7 +282,7 @@ export function ReportWastePage() {
                     size="sm"
                     className="flex-1"
                     icon={<RefreshCw className="h-3.5 w-3.5" />}
-                    onClick={() => galleryInputRef.current?.click()}
+                    onClick={() => fileInputRef.current?.click()}
                   >
                     Replace
                   </Button>
@@ -307,24 +297,17 @@ export function ReportWastePage() {
                 </div>
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => cameraInputRef.current?.click()}
-                  className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-neutral-300 bg-surface-muted px-4 py-8 text-xs font-medium text-neutral-700 transition-colors hover:border-forest-500 hover:bg-forest-50/40"
-                >
-                  <Camera className="h-6 w-6 text-forest-700" />
-                  Open Camera
-                </button>
-                <button
-                  type="button"
-                  onClick={() => galleryInputRef.current?.click()}
-                  className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-neutral-300 bg-surface-muted px-4 py-8 text-xs font-medium text-neutral-700 transition-colors hover:border-forest-500 hover:bg-forest-50/40"
-                >
-                  <ImagePlus className="h-6 w-6 text-forest-700" />
-                  Choose Gallery
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="flex w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-neutral-300 bg-surface-muted px-4 py-8 text-xs font-medium text-neutral-700 transition-colors hover:border-forest-500 hover:bg-forest-50/40"
+              >
+                <ImagePlus className="h-6 w-6 text-forest-700" />
+                <span>Upload Image from Device</span>
+                <span className="text-[11px] font-normal text-neutral-500">
+                  Supports JPG, JPEG, PNG, and WEBP
+                </span>
+              </button>
             )}
           </Card>
 

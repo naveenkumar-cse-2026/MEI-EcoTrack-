@@ -2,10 +2,10 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   Building2,
-  Camera,
   CheckCircle2,
   ClipboardList,
   Compass,
+  ImagePlus,
   Lock,
   MapPin,
   ShieldCheck,
@@ -29,10 +29,10 @@ import {
 const WORKFLOW_STEPS = [
   {
     step: '01',
-    title: 'Capture & Locate',
+    title: 'Upload & Locate',
     description:
-      'Students photograph waste with camera or gallery upload, attach GPS coordinates, and select the campus building.',
-    icon: Camera,
+      'Students upload waste photographs from their device, attach GPS coordinates, and select the campus building.',
+    icon: ImagePlus,
   },
   {
     step: '02',
@@ -58,7 +58,7 @@ const ROLE_CARDS = [
     icon: Users,
     description:
       'Submit photo-verified waste reports with GPS location, track every status milestone, and save offline drafts.',
-    highlights: ['Camera & gallery upload', 'Live 8-stage status tracking', 'Offline draft support'],
+    highlights: ['Device image upload', 'Live 8-stage status tracking', 'Offline draft support'],
   },
   {
     role: 'Cleaning Staff Portal',

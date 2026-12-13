@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
-  Camera,
   CloudUpload,
   FileText,
+  ImagePlus,
   Loader2,
   Trash2,
   WifiOff,
@@ -204,7 +204,7 @@ export function MyReportsPage() {
               <p className="text-xs text-neutral-500">Confirmed records in Supabase PostgreSQL</p>
             </div>
             <Link to="/student/report">
-              <Button size="sm" icon={<Camera className="h-3.5 w-3.5" />}>
+              <Button size="sm" icon={<ImagePlus className="h-3.5 w-3.5" />}>
                 New Report
               </Button>
             </Link>
